@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SS ITI Management</title>
+<style>
+:root{--navy:#12243a;--blue:#2563eb;--bg:#f3f6fb;--line:#e4eaf2;--muted:#64748b;--green:#15803d}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:var(--bg);color:#172033}
+header{background:var(--navy);color:white;padding:18px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{font-size:21px;font-weight:800;letter-spacing:.5px}.sub{font-size:12px;color:#cbd5e1;margin-top:4px}
+button,select,input{font:inherit}button{border:0;border-radius:9px;padding:10px 13px;cursor:pointer;background:var(--blue);color:white;font-weight:650}
+button.secondary{background:#e8eef8;color:#1e3a5f}button.danger{background:#b91c1c}
+main{max-width:1200px;margin:22px auto;padding:0 16px}.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.toolbar select,.toolbar input,.field input,.field select{border:1px solid var(--line);border-radius:8px;padding:10px;background:white;min-width:130px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+.card,.panel{background:white;border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 2px 8px #1e293b08}
+.metric{font-size:25px;font-weight:800;margin-top:8px}.muted{color:var(--muted);font-size:13px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.tabs button{background:#e8eef8;color:#1e3a5f}.tabs button.active{background:var(--blue);color:white}
+.panel h2{font-size:18px;margin:0 0 14px}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:760px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid var(--line);font-size:13px}th{color:#475569;background:#f8fafc}
+.status{padding:5px 8px;border-radius:20px;font-size:11px;font-weight:700}.paid{background:#dcfce7;color:#166534}.pending{background:#fef3c7;color:#92400e}
+.formgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.field{display:flex;flex-direction:column;gap:6px;font-size:13px;color:#475569}.field input,.field select{width:100%}
+.actions{display:flex;gap:7px;flex-wrap:wrap}.hidden{display:none!important}.notice{background:#eff6ff;border:1px solid #bfdbfe;padding:12px;border-radius:10px;color:#1e40af;font-size:13px;line-height:1.5;margin-bottom:14px}
+footer{color:#64748b;font-size:12px;text-align:center;padding:25px}
+@media(max-width:760px){.cards{grid-template-columns:repeat(2,1fr)}.formgrid{grid-template-columns:1fr 1fr}}
+@media(max-width:480px){.formgrid{grid-template-columns:1fr}.metric{font-size:21px}header{padding:15px}}
+</style>
+</head>
+<body>
+<header><div><div class="brand">SS ITI</div><div class="sub" data-en="INSTITUTE MANAGEMENT SYSTEM" data-hi="संस्थान प्रबंधन प्रणाली">INSTITUTE MANAGEMENT SYSTEM</div></div>
+<div class="actions"><select id="lang" aria-label="Language"><option value="en">English</option><option value="hi">हिन्दी</option></select><button class="secondary" id="exportBtn">Export CSV</button></div></header>
+<main>
+<div class="notice" id="notice">Starter version: records are saved only in this browser on this device. It is not yet a secure multi-user cloud system. Do not enter sensitive student information until secure hosting and access controls are configured.</div>
+<div class="toolbar"><input id="search" placeholder="Search student / phone"><select id="filter"><option value="all">All students</option><option value="pending">Fee pending</option><option value="paid">Fully paid</option><option value="due">Due in next 7 days / overdue</option></select><button id="addBtn">+ Add student</button></div>
+<section class="cards">
+<div class="card"><div class="muted" data-en="Total students" data-hi="कुल विद्यार्थी">Total students</div><div class="metric" id="totalStudents">0</div></div>
+<div class="card"><div class="muted" data-en="Total fee amount" data-hi="कुल फीस">Total fee amount</div><div class="metric" id="totalFee">₹0</div></div>
+<div class="card"><div class="muted" data-en="Collected" data-hi="जमा फीस">Collected</div><div class="metric" id="collected">₹0</div></div>
+<div class="card"><div class="muted" data-en="Pending" data-hi="बकाया फीस">Pending</div><div class="metric" id="pending">₹0</div></div>
+</section>
+<div class="tabs"><button class="active" data-tab="students" data-en="Students & Fees" data-hi="विद्यार्थी और फीस">Students & Fees</button><button data-tab="form" data-en="Add / Edit Student" data-hi="विद्यार्थी जोड़ें / बदलें">Add / Edit Student</button></div>
+<section class="panel" id="studentsPanel"><h2 data-en="Student fee register" data-hi="विद्यार्थी फीस रजिस्टर">Student fee register</h2><div class="tablewrap"><table><thead><tr><th>Name</th><th>Father's name</th><th>Mobile</th><th>Trade</th><th>Total</th><th>Paid</th><th>Pending</th><th>Due date</th><th>Status</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<section class="panel hidden" id="formPanel"><h2 id="formTitle">Add student</h2><form id="studentForm"><input type="hidden" id="studentId"><div class="formgrid">
+<label class="field">Student name<input id="name" required></label><label class="field">Father's name<input id="father"></label><label class="field">WhatsApp/mobile number<input id="phone" inputmode="tel" placeholder="10-digit number"></label>
+<label class="field">Trade<select id="trade"><option>Electrician</option><option>Fitter</option><option>Other</option></select></label><label class="field">Total fee (₹)<input id="fee" type="number" min="0" required></label><label class="field">Fee paid (₹)<input id="paid" type="number" min="0" value="0" required></label>
+<label class="field">Next due date<input id="due" type="date"></label><label class="field">Admission / roll no.<input id="roll"></label><label class="field">Notes<input id="notes"></label>
+</div><div class="actions" style="margin-top:16px"><button type="submit">Save student</button><button class="secondary" type="button" id="cancelBtn">Cancel</button></div></form></section>
+</main><footer>SS ITI · Starter prototype · WhatsApp messages are not sent from this demo.</footer>
+<script>
+const $=id=>document.getElementById(id);let students=JSON.parse(localStorage.getItem('ssiti_students_v1')||'[]');let currentLang='en';
+const money=n=>'₹'+Number(n||0).toLocaleString('en-IN');
+function save(){localStorage.setItem('ssiti_students_v1',JSON.stringify(students));render()}
+function tr(en,hi){return currentLang==='hi'?hi:en}
+function render(){
+ $('totalStudents').textContent=students.length;
+ $('totalFee').textContent=money(students.reduce((a,s)=>a+Number(s.fee||0),0));
+ $('collected').textContent=money(students.reduce((a,s)=>a+Number(s.paid||0),0));
+ $('pending').textContent=money(students.reduce((a,s)=>a+Math.max(0,Number(s.fee||0)-Number(s.paid||0)),0));
+ const q=$('search').value.toLowerCase(),f=$('filter').value,today=new Date();today.setHours(0,0,0,0);const next=new Date(today);next.setDate(next.getDate()+7);
+ const list=students.filter(s=>{let p=Math.max(0,Number(s.fee)-Number(s.paid)),d=s.due?new Date(s.due+'T00:00:00'):null;return (s.name+' '+s.phone+' '+s.roll).toLowerCase().includes(q)&&(f==='all'||(f==='pending'&&p>0)||(f==='paid'&&p===0)||(f==='due'&&p>0&&d&&d<=next))});
+ $('rows').innerHTML=list.map(s=>{let p=Math.max(0,Number(s.fee)-Number(s.paid));return `<tr><td>${esc(s.name)}</td><td>${esc(s.father||'—')}</td><td>${esc(s.phone||'—')}</td><td>${esc(s.trade||'—')}</td><td>${money(s.fee)}</td><td>${money(s.paid)}</td><td><b>${money(p)}</b></td><td>${esc(s.due||'—')}</td><td><span class="status ${p?'pending':'paid'}">${p?tr('Pending','बकाया'):tr('Paid','जमा')}</span></td><td><div class="actions"><button class="secondary" onclick="editStudent('${s.id}')">${tr('Edit','बदलें')}</button><button onclick="payment('${s.id}')">${tr('Add payment','जमा करें')}</button><button class="secondary" onclick="reminder('${s.id}')">${tr('WhatsApp draft','मैसेज')}</button></div></td></tr>`}).join('')||`<tr><td colspan="10">${tr('No student records yet. Add your first student.','अभी कोई रिकॉर्ड नहीं है। पहला विद्यार्थी जोड़ें।')}</td></tr>`;
+}
+function esc(x){return String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function showTab(tab){$('studentsPanel').classList.toggle('hidden',tab!=='students');$('formPanel').classList.toggle('hidden',tab!=='form');document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab))}
+function clearForm(){ $('studentForm').reset();$('studentId').value='';$('paid').value=0;$('formTitle').textContent=tr('Add student','विद्यार्थी जोड़ें')}
+$('addBtn').onclick=()=>{clearForm();showTab('form')};$('cancelBtn').onclick=()=>showTab('students');
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+$('studentForm').onsubmit=e=>{e.preventDefault();let id=$('studentId').value||String(Date.now()),obj={id,name:$('name').value.trim(),father:$('father').value.trim(),phone:$('phone').value.trim(),trade:$('trade').value,fee:Number($('fee').value),paid:Number($('paid').value),due:$('due').value,roll:$('roll').value.trim(),notes:$('notes').value.trim()};if(obj.paid>obj.fee){alert('Paid amount cannot exceed total fee.');return}let i=students.findIndex(s=>s.id===id);if(i>=0)students[i]=obj;else students.push(obj);save();showTab('students')};
+window.editStudent=id=>{let s=students.find(x=>x.id===id);if(!s)return;Object.keys({name:1,father:1,phone:1,trade:1,fee:1,paid:1,due:1,roll:1,notes:1}).forEach(k=>$(k).value=s[k]??'');$('studentId').value=s.id;$('formTitle').textContent=tr('Edit student','विद्यार्थी बदलें');showTab('form')};
+window.payment=id=>{let s=students.find(x=>x.id===id),v=prompt('Enter amount received (₹):');if(v===null)return;let n=Number(v);if(!Number.isFinite(n)||n<=0){alert('Enter a valid amount');return}s.paid=Math.min(Number(s.fee),Number(s.paid)+n);save()};
+window.reminder=id=>{let s=students.find(x=>x.id===id),p=Math.max(0,s.fee-s.paid);if(!s.phone){alert('Add mobile number first');return}let msg=`Namaste ${s.name}, SS ITI ke record ke anusaar aapki ₹${p} fee pending hai. Due date: ${s.due||'Please contact office'}. Kripya fee jama karein. - SS ITI, Raniganj Bazar, Ballia`;window.open('https://wa.me/91'+s.phone.replace(/\D/g,'')+'?text='+encodeURIComponent(msg),'_blank')};
+$('search').oninput=render;$('filter').onchange=render;
+$('exportBtn').onclick=()=>{let heads=['Student Name','Father Name','Mobile','Trade','Total Fee','Paid Fee','Pending Fee','Due Date','Roll No'];let lines=[heads,...students.map(s=>[s.name,s.father,s.phone,s.trade,s.fee,s.paid,s.fee-s.paid,s.due,s.roll])].map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines],{type:'text/csv'}));a.download='SS_ITI_Student_Fee_Register.csv';a.click();URL.revokeObjectURL(a.href)};
+$('lang').onchange=e=>{currentLang=e.target.value;document.querySelectorAll('[data-en]').forEach(el=>el.textContent=el.dataset[currentLang]);$('addBtn').textContent=tr('+ Add student','+ विद्यार्थी जोड़ें');$('exportBtn').textContent=tr('Export CSV','CSV डाउनलोड');render()};
+render();
+</script></body></html>
