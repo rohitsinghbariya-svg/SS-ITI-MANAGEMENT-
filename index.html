@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SS ITI | Public Dashboard</title><meta name="theme-color" content="#12315a">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--navy:#12315a;--blue:#1d5fa7;--bg:#f3f6fb;--line:#dce4ef;--text:#172235;--muted:#64748b;--green:#137547;--red:#b42318}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.top{background:linear-gradient(120deg,#102747,#1c5795);color:white;padding:20px max(16px,calc((100% - 1120px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px}
+.top h1{font-size:21px;margin:0}.top small{opacity:.85}.wrap{max-width:1120px;margin:20px auto;padding:0 14px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px;box-shadow:0 3px 14px #19365a0b}
+.hidden{display:none!important}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.stat{background:#f8faff;border:1px solid var(--line);border-radius:12px;padding:14px}.stat small{color:var(--muted)}.stat b{display:block;font-size:23px;margin-top:5px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.grow{flex:1;min-width:180px}
+input,select{width:100%;padding:11px 12px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;font:inherit;color:var(--text)}
+label{display:block;font-size:13px;color:#475569;margin:9px 0 5px}button{border:0;border-radius:9px;padding:11px 15px;background:var(--blue);color:white;font:600 14px system-ui;cursor:pointer}
+button.secondary{background:#e9f0f8;color:#173b67}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.tabs button.active{background:#12315a}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:520px}
+th,td{padding:10px 9px;border-bottom:1px solid var(--line);text-align:left;font-size:13px}th{background:#f3f6fb;color:#475569;position:sticky;top:0}
+.muted{color:var(--muted)}.small{font-size:12px}.formgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:0 12px}
+.notice{background:#eef6ff;border:1px solid #c9def5;border-radius:10px;padding:11px;color:#24476e;font-size:13px}
+.login{max-width:420px}.actions{display:flex;gap:6px}.actions button{padding:7px 9px;font-size:12px}
+@media(max-width:700px){.grid{grid-template-columns:repeat(2,1fr)}.top{align-items:flex-start}.formgrid{grid-template-columns:1fr}.wrap{margin:12px auto}.panel{padding:14px}}
+</style></head>
+<body>
+<header class="top"><div><h1>SS ITI Management</h1><small>Kotwa Raniganj, Ballia · Public Fee Dashboard</small></div>
+<div id="userbar" class="hidden"><span id="who" class="small"></span> <button class="secondary" id="logout">Logout</button></div></header>
+<main class="wrap">
+<div class="notice" style="margin-bottom:14px">Public view: student names, trades and years are visible. Personal contact details and individual payment records are restricted to authorised staff.</div>
+<section class="grid" id="stats">
+<div class="stat"><small>Total students</small><b id="s-count">—</b></div>
+<div class="stat"><small>Total fees</small><b id="s-total">—</b></div>
+<div class="stat"><small>Collected</small><b id="s-paid">—</b></div>
+<div class="stat"><small>Pending</small><b id="s-due">—</b></div>
+</section>
+<section class="panel" style="margin-top:16px">
+<h2 style="margin-top:0">Student Directory</h2>
+<div class="row" style="margin-bottom:12px"><input class="grow" id="search" placeholder="Search student name"><select id="tradefilter" style="max-width:220px"><option value="">All trades</option><option>Electrician</option><option>Fitter</option></select><button class="secondary" id="refresh">Refresh</button></div>
+<div class="tablewrap"><table><thead><tr><th>Student</th><th>Trade</th><th>Year</th></tr></thead><tbody id="publicrows"><tr><td colspan="3" class="muted">Loading…</td></tr></tbody></table></div>
+<p id="publicmsg" class="small muted"></p>
+</section>
+
+<section class="panel login" id="loginbox">
+<h2 style="margin-top:0">Staff / Admin Login</h2><p class="muted">Login to manage student records and fee payments.</p>
+<label>Email</label><input id="email" type="email" autocomplete="username" placeholder="name@example.com">
+<label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Password">
+<p id="loginmsg" class="small" style="color:#b42318"></p><button id="loginbtn" style="width:100%">Staff Login</button>
+</section>
+
+<section id="staffarea" class="hidden">
+<div class="notice" style="margin-bottom:14px">Staff workspace: changes are saved to the shared Supabase cloud database.</div>
+<div class="panel"><div class="tabs"><button class="active" data-tab="students">Students & Fees</button><button class="secondary" data-tab="add">Add Student</button></div>
+<div id="students-tab"><div class="row" style="margin-bottom:12px"><input class="grow" id="staffsearch" placeholder="Search student / phone"><select id="stafftradefilter" style="max-width:220px"><option value="">All trades</option><option>Electrician</option><option>Fitter</option></select><button class="secondary" id="staffrefresh">Refresh</button><button class="secondary" id="export">Export CSV</button></div>
+<div class="tablewrap"><table><thead><tr><th>Student</th><th>Phone</th><th>Trade / Year</th><th>Total fee</th><th>Paid</th><th>Balance</th><th>Action</th></tr></thead><tbody id="studentrows"></tbody></table></div></div>
+<div id="add-tab" class="hidden"><h3 id="formtitle">Add student</h3><input id="editid" type="hidden"><div class="formgrid">
+<div><label>Student name *</label><input id="name"></div><div><label>Father's name</label><input id="father"></div>
+<div><label>Mobile number</label><input id="phone" inputmode="numeric"></div><div><label>Trade *</label><select id="trade"><option>Electrician</option><option>Fitter</option></select></div>
+<div><label>Year</label><select id="year"><option>1st Year</option><option>2nd Year</option></select></div><div><label>Total fee (₹) *</label><input id="fee" type="number" min="0"></div>
+<div><label>Due date</label><input id="due" type="date"></div><div><label>Notes</label><input id="notes"></div></div>
+<p id="formmsg" class="small" style="color:#b42318"></p><div class="row"><button id="save">Save student</button><button class="secondary" id="cancel">Cancel</button></div></div></div>
+<div class="panel"><h3 style="margin-top:0">Record a fee payment</h3><div class="formgrid">
+<div><label>Student</label><select id="paystudent"><option value="">Select student</option></select></div>
+<div><label>Payment amount (₹)</label><input id="payamount" type="number" min="1"></div>
+<div><label>Payment date</label><input id="paydate" type="date"></div><div><label>Note / receipt reference</label><input id="paynote" placeholder="Cash / UPI / receipt no."></div></div>
+<p id="paymsg" class="small" style="color:#b42318"></p><button id="paybtn">Save payment</button></div>
+<div class="panel"><h3 style="margin-top:0">Recent payment history (staff only)</h3><div class="tablewrap"><table><thead><tr><th>Date</th><th>Student</th><th>Amount</th><th>Note</th><th>Entered by</th></tr></thead><tbody id="paymentrows"></tbody></table></div></div>
+</section>
+</main>
+<script>
+const SUPABASE_URL='https://ygonzzzfaukcmshdbmlfk.supabase.co';
+const SUPABASE_ANON_KEY='sb_publishable_dDzog0k7GUTEBhqqameghw_Qa1rR94w';
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+let currentProfile=null, students=[];
+const $=id=>document.getElementById(id), money=n=>'₹'+Number(n||0).toLocaleString('en-IN');
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function loadPublic(){
+ $('publicrows').innerHTML='<tr><td colspan="3">Loading…</td></tr>';
+ const [statsRes, listRes]=await Promise.all([
+   db.rpc('ssiti_public_dashboard_stats'),
+   db.from('ssiti_public_students').select('name,trade,year').order('name')
+ ]);
+ if(statsRes.error){$('publicmsg').textContent='Dashboard summary: '+statsRes.error.message}
+ else {const x=statsRes.data||{};$('s-count').textContent=x.total_students??0;$('s-total').textContent=money(x.total_fees);$('s-paid').textContent=money(x.collected);$('s-due').textContent=money(x.pending)}
+ if(listRes.error){$('publicrows').innerHTML='<tr><td colspan="3">Could not load student directory.</td></tr>';$('publicmsg').textContent+=' Directory: '+listRes.error.message;return}
+ const q=$('search').value.toLowerCase(), tr=$('tradefilter').value;
+ const rows=(listRes.data||[]).filter(s=>(!tr||s.trade===tr)&&String(s.name||'').toLowerCase().includes(q));
+ $('publicrows').innerHTML=rows.length?rows.map(s=>`<tr><td>${esc(s.name)}</td><td>${esc(s.trade)}</td><td>${esc(s.year)}</td></tr>`).join(''):'<tr><td colspan="3" class="muted">No students found.</td></tr>';
+}
+$('search').oninput=loadPublic;$('tradefilter').onchange=loadPublic;$('refresh').onclick=loadPublic;
+function staffMode(on){$('staffarea').classList.toggle('hidden',!on);$('loginbox').classList.toggle('hidden',on);$('userbar').classList.toggle('hidden',!on)}
+async function checkSession(){
+ const {data:{session}}=await db.auth.getSession();
+ if(!session){currentProfile=null;staffMode(false);return}
+ const {data:p,error}=await db.from('ssiti_profiles').select('*').eq('id',session.user.id).single();
+ if(error||!p){$('loginmsg').textContent='Account profile not found. Ask the administrator to add your staff profile.';await db.auth.signOut();return}
+ currentProfile={...p,email:session.user.email};$('who').textContent=(p.display_name||session.user.email)+' · '+p.role;staffMode(true);await loadStaff();
+}
+$('loginbtn').onclick=async()=>{ $('loginmsg').textContent='Signing in…';const {error}=await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error){$('loginmsg').textContent=error.message;return}await checkSession()};
+$('logout').onclick=async()=>{await db.auth.signOut();location.reload()};
+db.auth.onAuthStateChange(()=>{setTimeout(checkSession,0)});
+async function loadStaff(){
+ const {data,error}=await db.from('ssiti_students').select('*').order('name');
+ if(error){$('studentrows').innerHTML=`<tr><td colspan="7">${esc(error.message)}</td></tr>`;return}
+ students=data||[];renderStaff();
+ $('paystudent').innerHTML='<option value="">Select student</option>'+students.map(s=>`<option value="${s.id}">${esc(s.name)} · ${esc(s.trade)} ${esc(s.year||'')}</option>`).join('');
+ await loadPayments();
+}
+function renderStaff(){
+ const q=$('staffsearch').value.toLowerCase(),tr=$('stafftradefilter').value;
+ const list=students.filter(s=>(!tr||s.trade===tr)&&(`${s.name} ${s.phone||''}`.toLowerCase().includes(q)));
+ $('studentrows').innerHTML=list.length?list.map(s=>{const bal=Number(s.total_fee||0)-Number(s.paid_total||0);return `<tr><td><b>${esc(s.name)}</b><br><span class="muted small">${esc(s.father_name||'')}</span></td><td>${esc(s.phone||'—')}</td><td>${esc(s.trade)}<br>${esc(s.year||'')}</td><td>${money(s.total_fee)}</td><td>${money(s.paid_total)}</td><td>${money(bal)}</td><td><div class="actions"><button class="secondary" onclick="editStudent('${s.id}')">Edit</button></div></td></tr>`}).join(''):'<tr><td colspan="7">No students found.</td></tr>';
+}
+$('staffsearch').oninput=renderStaff;$('stafftradefilter').onchange=renderStaff;$('staffrefresh').onclick=loadStaff;
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>{x.classList.remove('active');x.classList.add('secondary')});b.classList.add('active');b.classList.remove('secondary');$('students-tab').classList.toggle('hidden',b.dataset.tab!=='students');$('add-tab').classList.toggle('hidden',b.dataset.tab!=='add')});
+function clearForm(){['editid','name','father','phone','fee','due','notes'].forEach(x=>$(x).value='');$('trade').value='Electrician';$('year').value='1st Year';$('formtitle').textContent='Add student';$('formmsg').textContent=''}
+$('cancel').onclick=()=>{clearForm();document.querySelector('[data-tab="students"]').click()};
+$('save').onclick=async()=>{
+ const name=$('name').value.trim(),fee=Number($('fee').value);
+ if(!name||$('fee').value===''||fee<0){$('formmsg').textContent='Student name and valid total fee are required.';return}
+ const payload={name,father_name:$('father').value.trim()||null,phone:$('phone').value.trim()||null,trade:$('trade').value,year:$('year').value,total_fee:fee,due_date:$('due').value||null,notes:$('notes').value.trim()||null};
+ const res=$('editid').value?await db.from('ssiti_students').update(payload).eq('id',$('editid').value):await db.from('ssiti_students').insert(payload);
+ if(res.error){$('formmsg').textContent=res.error.message;return}
+ clearForm();await loadStaff();document.querySelector('[data-tab="students"]').click();await loadPublic();
+};
+window.editStudent=id=>{const s=students.find(x=>x.id===id);if(!s)return;$('editid').value=s.id;$('name').value=s.name||'';$('father').value=s.father_name||'';$('phone').value=s.phone||'';$('trade').value=s.trade;$('year').value=s.year||'1st Year';$('fee').value=s.total_fee;$('due').value=s.due_date||'';$('notes').value=s.notes||'';$('formtitle').textContent='Edit student';document.querySelector('[data-tab="add"]').click()};
+$('paydate').value=new Date().toISOString().slice(0,10);
+$('paybtn').onclick=async()=>{
+ const student_id=$('paystudent').value,amount=Number($('payamount').value);
+ if(!student_id||amount<=0){$('paymsg').textContent='Select a student and enter a payment amount.';return}
+ const {error}=await db.from('ssiti_payments').insert({student_id,amount,payment_date:$('paydate').value||new Date().toISOString().slice(0,10),note:$('paynote').value.trim()||null,entered_by:currentProfile.id});
+ if(error){$('paymsg').textContent=error.message;return}
+ ['payamount','paynote'].forEach(x=>$(x).value='');$('paymsg').textContent='Payment saved successfully.';await loadStaff();await loadPublic();
+};
+async function loadPayments(){
+ const {data,error}=await db.from('ssiti_payments').select('id,amount,payment_date,note,entered_by,ssiti_students(name)').order('created_at',{ascending:false}).limit(25);
+ if(error){$('paymentrows').innerHTML=`<tr><td colspan="5">${esc(error.message)}</td></tr>`;return}
+ $('paymentrows').innerHTML=(data||[]).map(p=>`<tr><td>${esc(p.payment_date)}</td><td>${esc(p.ssiti_students?.name||'')}</td><td>${money(p.amount)}</td><td>${esc(p.note||'')}</td><td>${esc(p.entered_by===currentProfile.id?'You':'Staff')}</td></tr>`).join('')||'<tr><td colspan="5">No payments yet.</td></tr>';
+}
+$('export').onclick=()=>{
+ const rows=[['Name','Father','Phone','Trade','Year','Total Fee','Paid','Balance','Due Date'],...students.map(s=>[s.name,s.father_name,s.phone,s.trade,s.year,s.total_fee,s.paid_total,Number(s.total_fee)-Number(s.paid_total),s.due_date])];
+ const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='SS-ITI-students.csv';a.click();URL.revokeObjectURL(a.href);
+};
+loadPublic();checkSession();
+</script></body></html>
